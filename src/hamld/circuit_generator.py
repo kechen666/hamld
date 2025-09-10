@@ -206,6 +206,9 @@ class CircuitGenerator:
             circuit = circuit + "TICK\n"
             
             # CX sweep
+            # 添加CX sweep operator，这并不会影响之前的结果，因此没有任何的sweep输入，默认为0.
+            sweep_str = "CX " + " ".join([f"sweep[{i}] {data_qubits[i]}" for i in range(data_len)])+ "\n"
+            circuit = circuit +  sweep_str
             circuit = circuit + f"DEPOLARIZE1({self.p/10})" +" " + " ".join(map(str, all_qubits)) + "\n"
             circuit = circuit + "TICK\n"
             
