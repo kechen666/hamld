@@ -1,6 +1,6 @@
 import time
 import numpy as np
-from .utility import generate_all_possible_syndromes, generate_syndromes_generator
+from .utility import generate_all_possible_syndromes, generate_syndromes_generator, generate_limited_syndromes
 import logging
 from hamld.logging_config import setup_logger
 from typing import Dict, Optional, Tuple
@@ -8,7 +8,7 @@ from typing import Dict, Optional, Tuple
 logger = setup_logger("hamld/benchmark/logical_error_expectation_benchmarking", log_level=logging.WARNING)
 
 class LogicalErrorExpectationBenchmark:
-    def __init__(self, decoder_function, d, r, p, noise_model, error_type="Z"):
+    def __init__(self, decoder_function, d, r, p, noise_model, error_type="Z", limit_syndrome: bool = False, k: int = 1):
         """
         初始化期望值基准测试对象。
         
@@ -28,6 +28,8 @@ class LogicalErrorExpectationBenchmark:
         self.p = p
         self.noise_model = noise_model
         self.error_type = error_type
+        self.limit_syndrome = limit_syndrome
+        self.k = k
 
         # 初始化查找表
         self.all_syndrome_lookup_table = {}
@@ -106,7 +108,8 @@ class LogicalErrorExpectationBenchmark:
 
             # 期望逻辑错误率
             expectation_error = error_prob
-
+            if self.limit_syndrome:
+                print(f"syndrome total_prob: {total_prob}")
             # 记录日志，包含错误期望值、正确率和总概率
             logger.info(f"逻辑错误期望值计算完成，逻辑错误期望值为: {expectation_error}，正确预测概率为: {true_prob}，总概率为: {total_prob}")
 
@@ -127,7 +130,10 @@ class LogicalErrorExpectationBenchmark:
         error_expectations = []
 
         # 创建所需的 syndrome 和 actual_observables
-        syndrome = generate_all_possible_syndromes(self.d, self.r, have_stabilizer)
+        if self.limit_syndrome:
+            syndrome = generate_limited_syndromes(self.d, self.r, self.k)
+        else:
+            syndrome = generate_all_possible_syndromes(self.d, self.r, have_stabilizer)
         self.syndrome = syndrome
         # 基准测试运行一次
         logger.info("Starting benchmarking...")

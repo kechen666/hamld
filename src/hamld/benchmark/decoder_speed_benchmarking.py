@@ -1,5 +1,5 @@
 import time
-from .utility import generate_syndrome_and_observables, generate_qldpc_syndrome_and_observables
+from .utility import generate_syndrome_and_observables, generate_qldpc_syndrome_and_observables, generate_syndrome_and_observables_number
 import numpy as np
 
 import logging
@@ -71,7 +71,7 @@ logger = setup_logger("hamld/benchmark/decoder_speed_benchmarking", log_level=lo
 class DecoderSpeedBenchmark:
     def __init__(self, decoder_function, d = None , nkd =  None, r = 1, p = 10, noise_model = "si1000", error_type="Z", num_runs=10, 
                  detector_num:int = None, code_name = "surface code",
-                 data_path = None, have_stabilizer = False, code_language = "python"):
+                 data_path = None, have_stabilizer = False, code_language = "python", dem_number = None, log_number = None):
         """
         初始化基准测试对象。
 
@@ -98,6 +98,8 @@ class DecoderSpeedBenchmark:
         self.num_runs = num_runs
         self.detector_num = detector_num
         self.code_name = code_name
+        self.dem_number = dem_number
+        self.log_number = log_number
 
         self.data_path = data_path
         self.have_stabilizer = have_stabilizer
@@ -177,16 +179,21 @@ class DecoderSpeedBenchmark:
                         syndrome = self.generate_random_syndrome(shots)
                     elif self.code_name == "qldpc code":
                         syndrome = self.generate_random_syndrome_qldpc(shots)
+                    else:
+                        raise ValueError("Invalid code name. Please choose 'surface code' or 'qldpc code'.")
                 else:
                     syndrome = self.generate_random_syndrome_qldpc(shots)
             else:
                 if self.code_name == "surface code":
                     syndrome, _ = generate_syndrome_and_observables(self.d, self.r, self.p, self.noise_model, self.error_type, self.data_path, self.have_stabilizer)
+                elif self.code_name == "color code":
+                    syndrome, _ = generate_syndrome_and_observables_number(self.d, self.r, self.p, self.dem_number, self.log_number, self.noise_model, 
+                                                                                    self.error_type, self.data_path, self.have_stabilizer,)
                 elif self.code_name == "qldpc code":
                     syndrome, _ = generate_qldpc_syndrome_and_observables(self.nkd, self.r, self.p, self.noise_model, self.error_type, self.data_path, self.have_stabilizer)
                     # logger.info(f"Decode Syndrome shape: {syndrome.shape}")
                 else:
-                    raise ValueError("Invalid code name. Please choose 'surface code' or 'qldpc code'.")
+                    raise ValueError("Invalid code name. Please choose 'surface code', 'color code' or 'qldpc code'.")
                 
                 syndrome = process_syndrome(syndrome, shots)
                 

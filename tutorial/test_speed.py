@@ -10,7 +10,7 @@ circuit = stim.Circuit.generated(
     rounds=3,
     after_clifford_depolarization=0.001
 )
-num_shots = 100
+num_shots = 1000
 model = circuit.detector_error_model(decompose_errors=False, flatten_loops=True)
 sampler = circuit.compile_detector_sampler()
 syndrome, actual_observables = sampler.sample(shots=num_shots, separate_observables=True)
@@ -20,7 +20,7 @@ hmld_decoder = hamld.HAMLD(detector_error_model=model, order_method='greedy', sl
 
 # 计时解码过程
 start_time = time.perf_counter()  # 记录开始时间
-predicted_observables = hmld_decoder.decode_batch(syndrome)
+predicted_observables = hmld_decoder.parallel_decode_batch(syndrome)
 end_time = time.perf_counter()    # 记录结束时间
 
 # 计算错误数量

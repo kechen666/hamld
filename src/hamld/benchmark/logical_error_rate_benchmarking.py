@@ -1,5 +1,5 @@
 import time
-from .utility import generate_syndrome_and_observables, generate_qldpc_syndrome_and_observables, postprocess_syndrome
+from .utility import generate_syndrome_and_observables, generate_qldpc_syndrome_and_observables, generate_syndrome_and_observables_number
 import numpy as np
 import logging
 from hamld.logging_config import setup_logger
@@ -18,7 +18,7 @@ import stim
 logger = setup_logger("hamld/benchmark/logical_error_rate_benchmarking", log_level=logging.INFO)
 
 class LogicalErrorRateBenchmark:
-    def __init__(self, decoder_function, d = None , nkd =  None, r = 1, p = 10, noise_model = "si1000", error_type="Z", num_runs=1, 
+    def __init__(self, decoder_function, d = None , nkd =  None, r = 1, p = 10, dem_number = None, log_number = None, noise_model = "si1000", error_type="Z", num_runs=1, 
                  data_path="../data/external/hamld_experiment_data/experiment_1_surface_code_fault_tolerance_threshold",
                  code_name = "surface code", have_stabilizer = False,
                  is_biased = False, biased_measure_param = 1,
@@ -42,6 +42,8 @@ class LogicalErrorRateBenchmark:
         self.nkd = nkd
         self.r = r
         self.p = p
+        self.dem_number = dem_number
+        self.log_number = log_number
         self.noise_model = noise_model
         self.error_type = error_type
         self.num_runs = num_runs
@@ -49,6 +51,7 @@ class LogicalErrorRateBenchmark:
         self.code_name = code_name
         self.experiment_time = None
         self.have_stabilizer = have_stabilizer
+        self.dem = None  # 用于存储 detector error model，当 data_path 为 None 时使用
         
         # biased
         self.is_biased = is_biased
@@ -75,6 +78,16 @@ class LogicalErrorRateBenchmark:
         self.decoder_function = decoder_function
         print("Decoder function has been updated.")
 
+    def set_dem_model(self, dem):
+        """
+        设置detector error model。
+
+        参数：
+        - dem: detector error model对象
+        """
+        self.dem = dem
+        print("Detector error model has been set.")
+
     def logical_error_rate(self, syndrome: np.ndarray, actual_observables: np.ndarray, is_unique_decode=True) -> float:
         """
         计算逻辑错误率。
@@ -89,6 +102,7 @@ class LogicalErrorRateBenchmark:
         """
         num_shots = int(syndrome.shape[0])
         if is_unique_decode:
+            logger.info("Unique Decoder")
             logger.info(f"start preprocessing, syndrome:{syndrome.shape}...")
             start_time = time.time()
             # 拼接syndrome和实际observables
@@ -113,12 +127,12 @@ class LogicalErrorRateBenchmark:
             # 切割出syndrome和observables部分
             unique_syndrome = unique_sample[:, :len_syndrome]
             unique_actual_observables = unique_sample[:, len_syndrome:]
-            logger.info(f"syndrome规模为{syndrome.shape} 预处理时间为：{time.time()-start_time}")
+            logger.info(f"syndrome规模为{syndrome.shape}, unique_syndrome规模为{unique_syndrome.shape}, 预处理时间为：{time.time()-start_time}")
             
             if self.code_language == "python":
                 try:
                     # 尝试使用并行的shots的解码，如果无法调用，则回退到普通的解码
-                    logger.info("Use Parallel Decoder")
+                    logger.info("Use Python Parallel Decoder")
                     unique_predicted_observables = self.decoder_function.parallel_decode_batch(unique_syndrome)
                 except:
                     # BP+OSD和pymatching都没有实现并行解码，但是sinter似乎可以实现差不多的效果。
@@ -127,7 +141,8 @@ class LogicalErrorRateBenchmark:
                     unique_predicted_observables = self.decoder_function.decode_batch(contiguous_syndrome)
             elif self.code_language == "c++":
                 thread_num = multiprocessing.cpu_count() -60
-                unique_predicted_observables = self.decoder_function.parallel_decode_batch(unique_syndrome, False, thread_num)
+                # unique_predicted_observables = self.decoder_function.parallel_decode_batch(unique_syndrome, thread_num, output_prob =  False)
+                unique_predicted_observables = self.decoder_function.parallel_decode_batch(unique_syndrome, thread_num, False)
             
             # logger.info(f"unique_predicted_observables.shape: {unique_predicted_observables.shape}")
             # logger.info(f"unique_predicted_observables: {unique_predicted_observables[:10,:]}")
@@ -147,12 +162,15 @@ class LogicalErrorRateBenchmark:
             logger.info(f"{num_mistakes}/{num_shots} mistakes, num_unique_shots is {num_unique_shots}, error rate: {error_rate:.6f}")
         else:
             # 直接调用解码函数
+            logger.info("NO Unique Decoder")
             # 尝试调用 parallel_decode_batch，如果不存在则回退到 decode_batch
             if self.code_language == "python":
                 # 如果 decoder_function 有并行接口和总时间属性，就并行
                 if hasattr(self.decoder_function, "parallel_decode_batch") and hasattr(self.decoder_function, "total_decode_time"):
-                    logger.info("Use Parallel Decoder")
-                    predicted_observables = self.decoder_function.parallel_decode_batch(syndrome)
+                    logger.info("Use Python Parallel Decoder")
+                    # thread_num = multiprocessing.cpu_count() -60
+                    output = False
+                    predicted_observables = self.decoder_function.parallel_decode_batch(syndrome, output)
                     self.total_time_seconds = self.decoder_function.total_decode_time  # 从类中获取耗时
                     # else:
                     # raise AttributeError("Missing parallel_decode_batch or total_decode_time")
@@ -167,10 +185,14 @@ class LogicalErrorRateBenchmark:
                 
             elif self.code_language == "c++":
                 thread_num = multiprocessing.cpu_count() -60
-                predicted_observables = self.decoder_function.parallel_decode_batch(syndrome, False, thread_num)
+                logger.info("Use Parallel C++ Decoder, thread num: {}".format(thread_num))
+                # predicted_observables = self.decoder_function.parallel_decode_batch(syndrome, False, thread_num)
+                predicted_observables = self.decoder_function.parallel_decode_batch(syndrome, thread_num, False)
                 self.total_time_seconds = self.decoder_function.total_running_time()
                 
             # 计算错误次数
+            # print("predicted_observables.shape",predicted_observables.shape)
+            # print("actual_observables.shape",actual_observables.shape)
             mistakes_mask = np.any(predicted_observables != actual_observables, axis=1)
             num_mistakes = np.sum(mistakes_mask)
             
@@ -190,22 +212,31 @@ class LogicalErrorRateBenchmark:
         """
         error_rates = []
 
-        # 创建所需的 syndrome 和 actual_observables
-        if self.code_name == "surface code":
-            syndrome, actual_observables = generate_syndrome_and_observables(self.d, self.r, self.p, self.noise_model, 
-                                                                             self.error_type, self.data_path, self.have_stabilizer,
-                                                                             self.is_biased, self.biased_measure_param, measurement_param = self.measurement_param)
-        elif self.code_name == "qldpc code":
-            syndrome, actual_observables = generate_qldpc_syndrome_and_observables(self.nkd, self.r, self.p, self.noise_model,
-                                                                                   self.error_type, self.data_path, self.have_stabilizer,
-                                                                                   self.is_biased, self.biased_measure_param, measurement_param = self.measurement_param)
-        else:
-            raise ValueError("Invalid code name. Please choose 'surface code' or 'qldpc code'.")
+        if self.data_path is not None:
+            # 创建所需的 syndrome 和 actual_observables
+            if self.code_name == "surface code":
+                syndrome, actual_observables = generate_syndrome_and_observables(self.d, self.r, self.p, self.noise_model, 
+                                                                                self.error_type, self.data_path, self.have_stabilizer,
+                                                                                self.is_biased, self.biased_measure_param, measurement_param = self.measurement_param)
+            elif self.code_name == "color code":
+                syndrome, actual_observables = generate_syndrome_and_observables_number(self.d, self.r, self.p, self.dem_number, self.log_number, self.noise_model, 
+                                                                                self.error_type, self.data_path, self.have_stabilizer,)
+            elif self.code_name == "qldpc code":
+                syndrome, actual_observables = generate_qldpc_syndrome_and_observables(self.nkd, self.r, self.p, self.noise_model,
+                                                                                    self.error_type, self.data_path, self.have_stabilizer,
+                                                                                    self.is_biased, self.biased_measure_param, measurement_param = self.measurement_param)
+            else:
+                raise ValueError("Invalid code name. Please choose 'surface code' or 'qldpc code'.")
+
         
         # 基准测试多次运行
         logger.info("Starting benchmarking...")
         
         for _ in range(self.num_runs):
+            if self.data_path is None and self.dem is not None:
+                num_shots = 10**5  # 默认采样次数
+                samper = self.dem.compile_sampler()
+                syndrome , actual_observables , err_data_not_requested = samper.sample(num_shots)
             start_time = time.time()  # 记录开始时间
             
             # 计算逻辑错误率

@@ -7,7 +7,10 @@
 #include <fstream>
 // #include <omp.h> 
 // #include <boost/dynamic_bitset.hpp>
+// #include <string>
 #include <vector>
+
+
 
 int hamming_distance_prefix(const boost::dynamic_bitset<>& bs1, 
                           const boost::dynamic_bitset<>& bs2, 
@@ -187,78 +190,224 @@ std::pair<std::vector<bool>, double> ApproximateContractionExecutor::validate_lo
     }
 }
 
-// Private method implementations...
+// std::pair<std::unordered_map<std::string, double>, std::vector<std::string>> 
+// ApproximateContractionExecutor::priority_sub_hypergraph_contraction_strategy(std:: string order_method) {
+//     auto start_hypergraph_time = std::chrono::high_resolution_clock::now();
+    
+//     // 先执行 greedy_hypergraph_reduction_controlled，假设 strategy_mode 为 1
+//     int strategy_mode = 1;  // 可以根据需要调整或添加参数
+//     auto [new_flipped_set, selected_edges] = hypergraph_->greedy_hypergraph_reduction_controlled(flipped_detector_set_, strategy_mode);
 
-std::pair<std::unordered_map<std::string, double>, std::vector<std::string>> 
-ApproximateContractionExecutor::priority_sub_hypergraph_contraction_strategy(std:: string order_method) {
-    auto start_hypergraph_time = std::chrono::high_resolution_clock::now();
-    DetectorErrorModelHypergraph sub_hypergraph;
+//     // 从new_flipped_set筛选出开头为D的作为new_flipped_detector_set
+//     std::vector<std::string> new_flipped_detector_set;
+//     std::vector<std::string> new_flipped_logical_set;
+//     for (const auto& node : new_flipped_set) {
+//         if (node[0] == 'D') {
+//             new_flipped_detector_set.push_back(node);
+//         }else if (node[0] == 'L')
+//         {
+//             new_flipped_logical_set.push_back(node);
+//         }
+//     }
 
-    if (openmp_) {
-        sub_hypergraph = hypergraph_->get_new_priority_sub_hypergraph_parallel(
+//     // 使用 slice_hyperedges 删除 selected_edges，得到新超图
+//     DetectorErrorModelHypergraph new_hypergraph = hypergraph_->slice_hyperedges(selected_edges);
+
+//     // 更新 flipped_detector_set_
+//     flipped_detector_set_ = new_flipped_detector_set;
+//     flipped_logical_set_ = new_flipped_logical_set;
+
+//     // DetectorErrorModelHypergraph sub_hypergraph;
+//     // 移除之前的声明，因为结构化绑定会声明 sub_hypergraph
+//     auto sub_hypergraph = new_hypergraph.get_new_priority_sub_hypergraph(
+//         flipped_detector_set_,
+//         priority_,
+//         priority_topk_
+//     );
+//     // auto sub_hypergraph = new_hypergraph.get_score_priority_sub_hypergraph(
+//     //     flipped_detector_set_,
+//     //     priority_,
+//     //     priority_topk_
+//     // );
+
+//     // 使用稀疏表示，删除无关的节点，对于无关的节点，不进行表示。
+//     // 核心在于，输入的参数，需要映射为子超图的节点序列，重新排序。同时检测器的数量参数需要更新。
+//     detector_number_ = sub_hypergraph.detector_number;
+//     total_length_ = detector_number_ + logical_number_;
+//     // 更新target_syndrome_
+//     target_syndrome_ = boost::dynamic_bitset<>(detector_number_, 0);
+//     // std::cout << "flipped_detector_set_: " ;
+//     for (const auto& detector : flipped_detector_set_) {
+//         if (detector[0] == 'D') {
+//             int index = std::stoi(detector.substr(1));
+//             if (index < detector_number_) {
+//                 target_syndrome_[index].flip();
+//             }
+//             // std::cout << detector<< " ";
+//         }
+//     }
+//     // std::cout << std::endl;
+    
+//     execution_hypergraph_approximate_time_ = std::chrono::duration<double>(
+//     std::chrono::high_resolution_clock::now() - start_hypergraph_time).count();
+
+//     std::unordered_map<std::string, double> sub_weights;
+//     sub_weights = sub_hypergraph.get_hyperedges_weights_dict();
+
+//     ConnectivityGraph connectivity;
+//     connectivity.hypergraph_to_connectivity_graph(sub_hypergraph, false);
+
+//     auto start_order_finder_time = std::chrono::high_resolution_clock::now();
+    
+//     std::vector<std::string> order;
+
+//     if (order_method == "random_bfs"){
+//         order = connectivity.bfs_random_start();
+//     }else{
+//         GreedyMLDOrderFinder order_finder(connectivity);
+//         order = order_finder.find_order();
+//         // 优先处理连通性小的节点。
+//         // std::cout << "connectivity graph: " << std::endl;
+//         // auto order = connectivity.sorted_nodes_by_degree(true);  // 按照度数升序排序
+//         // auto order = connectivity.sorted_nodes_by_degree(false);  // 按照度数降序排序
+//     }
+//     // for (const auto& node : order) {
+//     //     std::cout << node << " degree: " << connectivity.degree(node) << " ";
+//     // }
+//     // std::cout << std::endl;
+
+//     // Prioritize flipped detectors in the order
+//     // std::vector<std::string> new_order;
+//     // std::unordered_set<std::string> flipped_set(flipped_detector_set_.begin(), flipped_detector_set_.end());
+//     // for (const auto& det : order) {
+//     //     if (flipped_set.count(det)) {
+//     //         new_order.push_back(det);
+//     //     }
+//     // }
+//     // for (const auto& det : order) {
+//     //     if (!flipped_set.count(det)) {
+//     //         new_order.push_back(det);
+//     //     }
+//     // }
+//     // order = std::move(new_order);
+
+//     execution_order_finder_time_ = std::chrono::duration<double>(
+//     std::chrono::high_resolution_clock::now() - start_order_finder_time).count();
+//     return {sub_weights, order};
+// }
+std::pair<std::unordered_map<std::string, double>, std::vector<std::string>>
+ApproximateContractionExecutor::priority_sub_hypergraph_contraction_strategy(
+    std::string order_method
+) {
+    auto start_time = std::chrono::high_resolution_clock::now();
+
+    // Beam Search 初始参数
+    int beam_width = 40;
+    int topk_per_step = 4;
+    int first_step_topk = 40;
+    // int max_depth = 30;  // 假设存在此接口,surface code 30, qldpc code 60,都是60也没任何关系。
+    int max_depth = 60;
+    int max_empty_solutions = 30;  // 可根据实际需要
+    int selection_topk = 4;        // 可根据实际需要
+
+    // 构造 BeamSearchSubHypergraphSelector 对象
+    BeamSearchSubHypergraphSelector selector(*hypergraph_);
+
+    std::optional<DetectorErrorModelHypergraph> sub_hypergraph_opt;
+
+    // ================= 一级 Beam Search =================
+    sub_hypergraph_opt = selector.select(
+        flipped_detector_set_,
+        beam_width,
+        max_depth,
+        topk_per_step,
+        max_empty_solutions,
+        selection_topk,
+        false,              // verbose
+        first_step_topk,
+        false,               // filter_non_positive_score
+        true,               // early_stop_when_empty
+        "prob"              // solution_ranking_mode
+    );
+
+    // ================= 二级 Beam Search =================
+    if (!sub_hypergraph_opt.has_value()) {
+        beam_width *= 2;
+        topk_per_step *= 2;
+        first_step_topk *= 2;
+        // max_depth *= 2;
+
+        sub_hypergraph_opt = selector.select(
             flipped_detector_set_,
-            priority_,
-            priority_topk_,
-            openmp_num_threads_
+            beam_width,
+            max_depth,
+            topk_per_step,
+            max_empty_solutions,
+            selection_topk,
+            false,
+            first_step_topk,
+            false,
+            true,
+            "prob"
         );
-    } else {
+    }
+
+    // ================= 第三级（原始优先级超图） =================
+    DetectorErrorModelHypergraph sub_hypergraph;
+    if (!sub_hypergraph_opt.has_value()) {
         sub_hypergraph = hypergraph_->get_new_priority_sub_hypergraph(
             flipped_detector_set_,
             priority_,
             priority_topk_
         );
+    } else {
+        sub_hypergraph = sub_hypergraph_opt.value();
     }
-    
-    // 使用稀疏表示，删除无关的节点，对于无关的节点，不进行表示。
-    // 核心在于，输入的参数，需要映射为子超图的节点序列，重新排序。同时检测器的数量参数需要更新。
+
+    // ================= 更新状态 =================
     detector_number_ = sub_hypergraph.detector_number;
     total_length_ = detector_number_ + logical_number_;
-    // 更新target_syndrome_
+
     target_syndrome_ = boost::dynamic_bitset<>(detector_number_, 0);
-    // std::cout << "flipped_detector_set_: " ;
     for (const auto& detector : flipped_detector_set_) {
         if (detector[0] == 'D') {
             int index = std::stoi(detector.substr(1));
             if (index < detector_number_) {
                 target_syndrome_[index].flip();
             }
-            // std::cout << detector<< " ";
         }
     }
-    // std::cout << std::endl;
-    
-    execution_hypergraph_approximate_time_ = std::chrono::duration<double>(
-    std::chrono::high_resolution_clock::now() - start_hypergraph_time).count();
 
-    std::unordered_map<std::string, double> sub_weights;
-    sub_weights = sub_hypergraph.get_hyperedges_weights_dict();
+    execution_hypergraph_approximate_time_ =
+        std::chrono::duration<double>(
+            std::chrono::high_resolution_clock::now() - start_time
+        ).count();
 
+    // ================= 获取超边权重 =================
+    std::unordered_map<std::string, double> sub_weights =
+        sub_hypergraph.get_hyperedges_weights_dict();
+
+    // ================= 构建连通图 =================
     ConnectivityGraph connectivity;
     connectivity.hypergraph_to_connectivity_graph(sub_hypergraph, false);
 
-    auto start_order_finder_time = std::chrono::high_resolution_clock::now();
-    
+    // ================= 节点顺序 =================
+    auto start_order_time = std::chrono::high_resolution_clock::now();
     std::vector<std::string> order;
-
-    if (order_method == "random_bfs"){
+    if (order_method == "random_bfs") {
         order = connectivity.bfs_random_start();
-    }else{
+    } else {
         GreedyMLDOrderFinder order_finder(connectivity);
         order = order_finder.find_order();
-        // 优先处理连通性小的节点。
-        // std::cout << "connectivity graph: " << std::endl;
-        // auto order = connectivity.sorted_nodes_by_degree(true);  // 按照度数升序排序
-        // auto order = connectivity.sorted_nodes_by_degree(false);  // 按照度数降序排序
     }
-    // for (const auto& node : order) {
-    //     std::cout << node << " degree: " << connectivity.degree(node) << " ";
-    // }
-    // std::cout << std::endl;
+    execution_order_finder_time_ =
+        std::chrono::duration<double>(
+            std::chrono::high_resolution_clock::now() - start_order_time
+        ).count();
 
-    execution_order_finder_time_ = std::chrono::duration<double>(
-    std::chrono::high_resolution_clock::now() - start_order_finder_time).count();
     return {sub_weights, order};
 }
+
 
 void ApproximateContractionExecutor::build_hyperedge_contraction_caches(
     const std::unordered_map<std::string, double>& contractable_hyperedges_weights_dict,
@@ -488,11 +637,24 @@ void ApproximateContractionExecutor::contract_hyperedge(
     prob_dist = std::move(updated_dist);
 }
 
+// tsl::robin_map<boost::dynamic_bitset<>, double, BoostBitsetHash> 
+// ApproximateContractionExecutor::get_task_initial_input() const{
+//     tsl::robin_map<boost::dynamic_bitset<>, double, BoostBitsetHash> init_prob_dist;
+//     init_prob_dist[boost::dynamic_bitset<>(total_length_, 0)] = const_1;
+
+//     return init_prob_dist;
+// }
 tsl::robin_map<boost::dynamic_bitset<>, double, BoostBitsetHash> 
 ApproximateContractionExecutor::get_task_initial_input() const{
     tsl::robin_map<boost::dynamic_bitset<>, double, BoostBitsetHash> init_prob_dist;
-    init_prob_dist[boost::dynamic_bitset<>(total_length_, 0)] = const_1;
+    boost::dynamic_bitset<> initial_key(total_length_, 0);
 
+    // 根据flipped_logical_set_翻转对应的逻辑位
+    for (const auto& logical : flipped_logical_set_) {
+        initial_key = flip_bits(initial_key, logical);
+    }
+
+    init_prob_dist[initial_key] = const_1;
     return init_prob_dist;
 }
 
@@ -503,6 +665,33 @@ ApproximateContractionExecutor::single_node_online_mld_contraction(
     
     tsl::robin_map<boost::dynamic_bitset<>, double, BoostBitsetHash> prob_dist = init_prob_dist;
     std::unordered_map<std::string, double> contractable_weights = init_contractable_hyperedges_weights;
+    
+    // // print target_syndrome_  and order_
+    // std::cout << "Target syndrome: ";
+    // for (size_t i = 0; i < target_syndrome_.size(); ++i) {
+    //     std::cout << target_syndrome_[i];
+    // }
+    // std::cout << std::endl;
+    // std::cout << "Contraction order: ";
+    // for (const auto& det : order_) {
+    //     std::cout << det << " ";
+    // }
+    // std::cout << std::endl;
+
+    // // Print initial prob_dist
+    // std::cout << "Initial prob_dist (size = " << init_prob_dist.size() << "):" << std::endl;
+    // for (const auto& [key, prob] : init_prob_dist) {
+    //     std::string s;
+    //     // 从右到左，才是正常的顺序。
+    //     boost::to_string(key, s);
+    //     std::cout << s << ": " << prob << std::endl;
+    // }
+    
+    // Print initial contractable_weights
+    // std::cout << "Initial contractable_weights (size = " << init_contractable_hyperedges_weights.size() << "):" << std::endl;
+    // for (const auto& [edge, weight] : init_contractable_hyperedges_weights) {
+    //     std::cout << edge << ": " << weight << std::endl;
+    // }
 
     for (size_t contraction_step = 0; contraction_step < order_.size(); ++contraction_step) {
         const auto& detector = order_[contraction_step];
@@ -524,6 +713,20 @@ ApproximateContractionExecutor::single_node_online_mld_contraction(
         }
         prob_dist = std::move(filtered_dist);
 
+        // Print prob_dist after check_str_value step
+        // std::cout << "After filtering for detector " << detector << ": prob_dist size = " << prob_dist.size() << std::endl;
+        // for (const auto& [key, prob] : prob_dist) {
+        //     std::string s;
+        //     boost::to_string(key, s);  // boost的free function
+        //     std::cout << s << ": " << prob << std::endl;
+        // }
+        
+        // // Print contractable_weights
+        // std::cout << "Contractable weights (size = " << contractable_weights.size() << "):" << std::endl;
+        // for (const auto& [edge, weight] : contractable_weights) {
+        //     std::cout << edge << ": " << weight << std::endl;
+        // }
+        
         // 检查是否为空，为空则直接放回，执行更高范围的解码。
         if (prob_dist.empty()) {
             // prob_dist.clear();

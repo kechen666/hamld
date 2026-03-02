@@ -6,7 +6,7 @@ from .approx_contraction_executor import ApproximateContractionExecutor
 from .approx_contraction_executor_cpp_py import ApproximatePyContractionExecutorCpp
 from .contraction_executor import ContractionExecutor
 # if you want to use the C++ version, please uncomment the lines below and need to compiler it.
-# from .contraction_executor_cpp import ContractionExecutorCpp
+from .contraction_executor_cpp import ContractionExecutorCpp
 from .contraction_executor_cpp_py import PyContractionExecutorCpp, binary_to_str, str_to_binary_bitwise
 from .contraction_executor_int import ContractionExecutorInt, binary_to_int, int_to_binary_bitwise
 
@@ -26,7 +26,7 @@ __all__ = [
     # 'ApproximateContractionExecutorCpp',
     'ApproximatePyContractionExecutorCpp',
     'ContractionExecutor',
-    # 'ContractionExecutorCpp',
+    'ContractionExecutorCpp',
     'ContractionExecutorInt',
     'PyContractionExecutorCpp',
     'binary_to_int',

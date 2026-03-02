@@ -3,14 +3,19 @@ import os
 if __name__ == "__main__":
     # Configuration parameters
     code_tasks = ["bivariate_bicycle_code:rotated_memory_x", "bivariate_bicycle_code:rotated_memory_z"]
-    have_stabilizers = [False]  # Only considering no stabilizer case
+    # have_stabilizers = [False]  # Only considering no stabilizer case
+    have_stabilizers = [True]
     nkds = [[72, 12, 6], [90, 8, 10], [108, 8, 10], [144, 12, 12]]
+    # probabilities = [10]
     probabilities = [10]
     noise_models = ["si1000"]
-    base_dir = "/home/normaluser/ck/epmld/data/external/epmld_experiment_data/epmld_paper_experiment/overall_performance/qldpc_code"
+    # base_dir = "/home/normaluser/ck/epmld/data/external/epmld_experiment_data/epmld_paper_experiment/overall_performance/qldpc_code"
+    base_dir = "/home/normaluser/ck/hamld/data/external/hamld_experiment_data/hamld_paper_experiment/compare_with_out_data/qldpc_code"
+
     tesseract_path = "/home/normaluser/ck/tesseract-decoder/bazel-bin/src/tesseract"
 
-    result_dir = "/home/normaluser/ck/epmld/experiment/tesseract_experiment/qldpc_code_result"
+    # result_dir = "/home/normaluser/ck/epmld/experiment/tesseract_experiment/qldpc_code_result"
+    result_dir = "/home/normaluser/ck/hamld/experiment/tesseract_experiment/BB_code_result"
 
     for code_task in code_tasks:
         # Determine folder (X or Z) based on code task
@@ -20,7 +25,7 @@ if __name__ == "__main__":
             for nkd in nkds:
                 n, k, d = nkd
                 for p in probabilities:
-                    for r in [1, d]:
+                    for r in [d]:
                         current_file_directory = os.path.join(base_dir, folder, f"nkd_{n}_{k}_{d}_r{r}")
                         for noise_model in noise_models:
                             
@@ -64,27 +69,33 @@ if __name__ == "__main__":
                                 output_file_pre = os.path.join(output_folder, f"decoded_qldpc_{noise_model}_p{p}_n{n}_k{k}_d{d}_r{r}_no_stabilizer_pre.01")
 
                             # 构造命令并执行
+                            command = (
+                                f"{tesseract_path} --pqlimit 200000 --circuit {circuit_file} --dem {dem_file} "
+                                f"--in {dat_file} --in-format b8 --in-includes-appended-observables --out {output_file_pre} --out-format 01 "
+                                f"--stats-out {output_file} --threads 128 "
+                                f"--beam 15 --beam-climbing --no-merge-errors --num-det-orders 1 --no-revisit-dets"
+                            )
                             # command = (
                             #     f"{tesseract_path} --pqlimit 1000000 --circuit {circuit_file} --dem {dem_file} "
                             #     f"--in {dat_file} --in-format b8 --in-includes-appended-observables --out {output_file_pre} --out-format 01 "
-                            #     f"--stats-out {output_file} --threads 128 "
-                            #     f"--beam 23 --beam-climbing --no-merge-errors --num-det-orders 1"
+                            #     f"--stats-out {output_file} --threads 128 --beam 20 --num-det-orders 1 --no-revisit-dets --beam-climbing"
+                            #     f" --no-merge-errors"
                             # )
-                            command = (
-                                f"{tesseract_path} --pqlimit 1000000 --circuit {circuit_file} --dem {dem_file} "
-                                f"--in {dat_file} --in-format b8 --in-includes-appended-observables --out {output_file_pre} --out-format 01 "
-                                f"--stats-out {output_file} --threads 128 --beam 23 --num-det-orders 1 "
-                                f"--no-merge-errors"
-                            )
+                            # command = (
+                            #     f"{tesseract_path} --pqlimit 200000 --circuit {circuit_file} --dem {dem_file} "
+                            #     f"--in {dat_file} --in-format b8 --in-includes-appended-observables --out {output_file_pre} --out-format 01 "
+                            #     f"--stats-out {output_file} --threads 128 --beam 15 --num-det-orders 16 --no-revisit-dets --beam-climbing"
+                            #     f" --no-merge-errors"
+                            # )
                             
                             # Print or execute the command
-                            print(f"Running: {command}")
+                            print(f"Running: {command}\n")
                             
                             # Uncomment the following line to actually execute the command
                             os.system(command)
                             
-                            print(f"finsihed, nkd: {nkd}, p: {p}, noise_model: {noise_model}, r: {r}, have_stabilizer: {have_stabilizer}")
+                            print(f"finsihed, nkd: {nkd}, p: {p}, noise_model: {noise_model}, r: {r}, have_stabilizer: {have_stabilizer}\n")
 
     print("decoding finsihed")
-# nohup python /home/normaluser/ck/epmld/experiment/tesseract_experiment/qldpc_code.py >/home/normaluser/ck/epmld/experiment/tesseract_experiment/log/qldpc_code.log 2>&1 &
-# 939213
+# nohup python /home/normaluser/ck/hamld/experiment/tesseract_experiment/qldpc_code.py >/home/normaluser/ck/hamld/experiment/tesseract_experiment/log/bb_code.log 2>&1 &
+# 3655774

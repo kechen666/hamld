@@ -14,6 +14,7 @@
 #include "detector_hypergraph.h"
 #include "connectivity_graph.h"
 #include "greedy_mld_order.h"
+#include "beam_search_sub_hypergraph_selector.h"
 #include <tsl/robin_map.h>
 #include <boost/dynamic_bitset.hpp>
 
@@ -103,6 +104,7 @@ private:
     int priority_;
     int priority_topk_;
     std::vector<std::string> flipped_detector_set_;
+    std::vector<std::string> flipped_logical_set_;
     std::shared_ptr<DetectorErrorModelHypergraph> hypergraph_;
 
     const bool use_heuristic_;  // 启用启发式排序
@@ -114,7 +116,7 @@ private:
 
     std::vector<std::string> order_;
     boost::dynamic_bitset<> target_syndrome_; // 使用 bitset 存储目标错误 syndrome
-    
+
     const double const_1 = 1.0;
 
     bool is_topk_;
@@ -132,7 +134,7 @@ private:
     int execution_max_distribution_size_;
 
     std::pair<std::unordered_map<std::string, double>, std::vector<std::string>> priority_sub_hypergraph_contraction_strategy(std:: string order_method);
-    
+
     void approximate_distribution(
         tsl::robin_map<boost::dynamic_bitset<>, double, BoostBitsetHash>& updated_prob_dist);
     
@@ -160,5 +162,6 @@ private:
 
 // 计算两个 bitset 之间的汉明距离
 int hamming_distance_prefix(const boost::dynamic_bitset<>& bs1, const boost::dynamic_bitset<>& bs2, size_t n);
+
 
 #endif // APPROXIMATE_CONTRACTION_EXECUTOR_H

@@ -16,7 +16,7 @@ from hamld.contraction_executor import (
     PyContractionExecutorCpp,
     ApproximateContractionExecutor,
     ApproximatePyContractionExecutorCpp,
-    # ContractionExecutorCpp,
+    ContractionExecutorCpp,
     # ApproximateContractionExecutorCpp,
     binary_to_str,
     str_to_binary_bitwise,
@@ -593,36 +593,36 @@ class HAMLD:
                     accuracy = "float64"
                 )
             # if you want to use C++ version, please uncomment the following code
-            # elif self.contraction_code == "cpp":
-            #     hypergraph = DetectorErrorModelHypergraph(detector_error_model = detector_error_model, have_logical_observable=True)
-            #     original_dict = hypergraph.get_hyperedges_weights_dict()
-            #     contractable_hyperedges_weights_dict: dict[str, float] = {",".join(key): float(value) for key, value in original_dict.items()}
+            elif self.contraction_code == "cpp":
+                hypergraph = DetectorErrorModelHypergraph(detector_error_model = detector_error_model, have_logical_observable=True)
+                original_dict = hypergraph.get_hyperedges_weights_dict()
+                contractable_hyperedges_weights_dict: dict[str, float] = {",".join(key): float(value) for key, value in original_dict.items()}
                 
                 
-            #     num_detectors : int = detector_error_model.num_detectors
-            #     num_observables : int = detector_error_model.num_observables
+                num_detectors : int = detector_error_model.num_detectors
+                num_observables : int = detector_error_model.num_observables
 
-            #     order: list[str] = self.contraction_strategy.order
-            #     sliced_hyperedges: list[str] = [",".join(hyperedge) for hyperedge in self.contraction_strategy.sliced_hyperedges]
-            #     accuracy: str = "float64"
+                order: list[str] = self.contraction_strategy.order
+                sliced_hyperedges: list[str] = [",".join(hyperedge) for hyperedge in self.contraction_strategy.sliced_hyperedges]
+                accuracy: str = "float64"
 
-            #     self.contractor_init_args = (
-            #         num_detectors,
-            #         num_observables,
-            #         order,
-            #         sliced_hyperedges,
-            #         contractable_hyperedges_weights_dict,
-            #         accuracy,
-            #     )
+                self.contractor_init_args = (
+                    num_detectors,
+                    num_observables,
+                    order,
+                    sliced_hyperedges,
+                    contractable_hyperedges_weights_dict,
+                    accuracy,
+                )
                 
-            #     self.contractor = ContractionExecutorCpp(
-            #         num_detectors,
-            #         num_observables,
-            #         order,
-            #         sliced_hyperedges,
-            #         contractable_hyperedges_weights_dict,
-            #         accuracy
-            #     )
+                self.contractor = ContractionExecutorCpp(
+                    num_detectors,
+                    num_observables,
+                    order,
+                    sliced_hyperedges,
+                    contractable_hyperedges_weights_dict,
+                    accuracy
+                )
             else:
                 raise ValueError(f"Invalid contraction_code: {self.contraction_code}. Must be one of ['normal', 'opt', 'cpp', 'cpp-py', 'cpp', 'cupy'].")
         
@@ -747,7 +747,8 @@ class HAMLD:
         else:
             prob_dists = np.zeros((syndromes.shape[0], num_possible_outcomes), dtype=np.float64) if output_prob else None
 
-        num_workers = multiprocessing.cpu_count() - 60
+        num_workers = int(multiprocessing.cpu_count() - 60)
+        # num_workers = int(multiprocessing.cpu_count() / 2)
         per_print_counts = syndromes.shape[0] // 10
         
         # parallel decode batch 暂时不支持look up table，直接利用look up table效果不好。

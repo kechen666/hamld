@@ -13,6 +13,16 @@ cc_library(
 )
 
 cc_library(
+    name = "beam_search_sub_hypergraph_selector",
+    srcs = ["beam_search_sub_hypergraph_selector.cc"],
+    hdrs = ["beam_search_sub_hypergraph_selector.h"],
+    deps = [
+        ":detector_hypergraph",  # 添加这个依赖
+    ],
+)
+
+
+cc_library(
     name = "connectivity_graph",
     srcs = ["connectivity_graph.cc"],
     hdrs = ["connectivity_graph.h"],
@@ -59,6 +69,7 @@ cc_library(
         ":detector_hypergraph",
         ":connectivity_graph",
         ":greedy_mld_order",
+        ":beam_search_sub_hypergraph_selector",
         "//:tsl_robin_map",
         "@stim//:stim_lib",
     ],
@@ -74,6 +85,7 @@ cc_binary(
         ":detector_hypergraph",
         ":connectivity_graph",
         ":greedy_mld_order",
+        ":beam_search_sub_hypergraph_selector",
         "approximate_contraction_executor",
         "@stim//:stim_lib",
         "//:tsl_robin_map",
@@ -87,6 +99,7 @@ cc_library(
     deps = [
         ":detector_hypergraph",
         ":approximate_contraction_executor",
+        ":beam_search_sub_hypergraph_selector",
         "@stim//:stim_lib",
     ],
 )

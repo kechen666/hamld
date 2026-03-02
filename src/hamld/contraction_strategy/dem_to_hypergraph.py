@@ -182,18 +182,7 @@ class DetectorErrorModelHypergraph:
         d_nodes_set = {node for node in nodes_set if node.startswith("D")}
         
         filpped_node_number = len(d_nodes_set)
-        
-        # log-priority：用于初筛
-        log_priority = max(-1, int(np.log10(filpped_node_number))-1)
-        # if filpped_node_number >=40:
-        #     log_priority = 0
-        # elif filpped_node_number>=30:
-        #     log_priority = -1
-        # else:
-        #     log_priority = -2
-        # log_priority = priority
-        
-        # 计算每条超边的priority和权重
+
         edge_info = []
         for edge, weight in zip(self.hyperedges, self.weights):
             # 获取当前边中的所有D节点
@@ -203,27 +192,29 @@ class DetectorErrorModelHypergraph:
             if not edge_d_nodes:
                 continue
             
-            match_number = len(d_nodes_set & edge_d_nodes)
-            mismatch_number = len(edge_d_nodes - d_nodes_set)
+            match = 0
+            mismatch = 0
+            for n in edge:
+                if not n.startswith("D"):
+                    continue
+                if n in d_nodes_set:
+                    match += 1
+                else:
+                    mismatch += 1
+                    if match == 0 and mismatch > 3:
+                        match = -1
+                        break
             
-            # 跳过完全没有匹配的内容。
-            if match_number == 0 and mismatch_number>2:
+            if match < 0:
                 continue
-
-            # # 想法3：如果边全部匹配 syndrome 中的 D 节点，则强制保留。同时优先级设置为最高，翻转比特数+匹配数。
-            if mismatch_number == 0 or filpped_node_number == match_number:
-                edge_priority = filpped_node_number + match_number
-                edge_info.append((edge, weight, edge_priority))
-                continue
-            
-            # # 想法：mismatch_number大于某个值，也直接跳过，这里假设为2：
-            # if mismatch_number > 3:
-            #     continue
             
             # 计算priority
-            edge_priority = match_number - mismatch_number
+            if (match != 0 and mismatch == 0) or match == filpped_node_number:
+                edge_priority = filpped_node_number + match
+            else:
+                edge_priority = match - mismatch
             
-            if edge_priority >= log_priority:
+            if edge_priority >= priority:
                 edge_info.append((edge, weight, edge_priority))
                 
         # 按priority降序，权重降序排序
@@ -422,6 +413,38 @@ class DetectorErrorModelHypergraph:
         
         return new_hypergraph
 
+    def slice_hyperedges(self, sliced_hyperedges: List[Tuple[str]]) -> "DetectorErrorModelHypergraph":
+        """
+        从超图中移除指定的超边。
+
+        Args:
+            sliced_hyperedges (List[Tuple[str]]): 需要移除的超边列表。
+
+        Raises:
+            ValueError: 如果要移除的超边在超图中找不到，则抛出异常。
+        
+        Returns:
+            DetectorErrorModelHypergraph: 移除指定超边后的新超图实例。
+        """
+        # 确保 sliced_hyperedges 为嵌套列表的形式
+        if isinstance(sliced_hyperedges, list) and not isinstance(sliced_hyperedges[0], tuple):
+            sliced_hyperedges = [tuple(edge) for edge in sliced_hyperedges]
+
+        # 创建当前超图的副本，以确保不修改原始超图
+        new_hypergraph = self.copy()
+        
+        # 移除指定的超边
+        for sliced_hyperedge in sliced_hyperedges:
+            if sliced_hyperedge in new_hypergraph.hyperedges:
+                idx = new_hypergraph.hyperedges.index(sliced_hyperedge)
+                new_hypergraph.hyperedges.remove(sliced_hyperedge)
+                new_hypergraph.weights.pop(idx)  # 同时移除对应的权重
+            else:
+                # 如果超边不存在，抛出异常
+                raise ValueError(f"Hyperedge {sliced_hyperedge} not found in the hypergraph.")
+        
+        # 返回移除超边后的新超图实例，支持链式调用
+        return new_hypergraph
 
     def detector_error_model_to_hypergraph(self, detector_error_model: stim.DetectorErrorModel)-> Tuple[List[str], List[Tuple[str]], List[Decimal]]:
         """将错误检测模型转换为超图。
@@ -568,34 +591,4 @@ class DetectorErrorModelHypergraph:
         # 拷贝是否存在逻辑可观察量的标志
         new_hypergraph.have_logical_observable = self.have_logical_observable
         return new_hypergraph
-    
-    def slice_hyperedges(self, sliced_hyperedges: List[Tuple[str]]) -> "DetectorErrorModelHypergraph":
-        """
-        从超图中移除指定的超边。
 
-        Args:
-            sliced_hyperedges (List[Tuple[str]]): 需要移除的超边列表。
-
-        Raises:
-            ValueError: 如果要移除的超边在超图中找不到，则抛出异常。
-        
-        Returns:
-            DetectorErrorModelHypergraph: 移除指定超边后的新超图实例。
-        """
-        # 确保 sliced_hyperedges 为嵌套列表的形式
-        if isinstance(sliced_hyperedges, list) and not isinstance(sliced_hyperedges[0], tuple):
-            sliced_hyperedges = [tuple(edge) for edge in sliced_hyperedges]
-
-        # 创建当前超图的副本，以确保不修改原始超图
-        new_hypergraph = self.copy()
-        
-        # 移除指定的超边
-        for sliced_hyperedge in sliced_hyperedges:
-            if sliced_hyperedge in new_hypergraph.hyperedges:
-                new_hypergraph.hyperedges.remove(sliced_hyperedge)
-            else:
-                # 如果超边不存在，抛出异常
-                raise ValueError(f"Hyperedge {sliced_hyperedge} not found in the hypergraph.")
-        
-        # 返回移除超边后的新超图实例，支持链式调用
-        return new_hypergraph

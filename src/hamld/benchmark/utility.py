@@ -3,8 +3,11 @@ from typing import List, Tuple
 import itertools
 import numpy as np
 import stim
+import re
 
-def parse_b8(data: bytes, bits_per_shot: int) -> List[List[bool]]:
+# 解析 b8 格式的数据
+
+def parse_b8_old(data: bytes, bits_per_shot: int) -> List[List[bool]]:
     """
     解析 b8 格式的字节数据为布尔值的采样结果列表。
     
@@ -15,7 +18,7 @@ def parse_b8(data: bytes, bits_per_shot: int) -> List[List[bool]]:
     返回：
     - 返回一个包含多个采样结果的列表，每个采样结果为布尔值。
 
-    TODO: 在读取r比较大的情况下，速度比较慢。
+    TODO: 在读取r比较大的情况下，速度比较慢。后面实现了一个numpy的版本。
     """
     shots = []
     bytes_per_shot = (bits_per_shot + 7) // 8  # 每个采样的字节数
@@ -27,6 +30,24 @@ def parse_b8(data: bytes, bits_per_shot: int) -> List[List[bool]]:
             shot.append(bool(bit))  # 保证是布尔值
         shots.append(shot)
     return shots
+
+def parse_b8(data: bytes, bits_per_shot: int) -> List[List[bool]]:
+    """
+    使用 numpy.unpackbits 快速解析 b8 数据并返回 List[List[bool]]（每行一个 shot）。
+    """
+    bytes_per_shot = (bits_per_shot + 7) // 8
+    if len(data) < bytes_per_shot:
+        return []
+    n_shots = len(data) // bytes_per_shot
+    arr = np.frombuffer(data[:n_shots*bytes_per_shot], dtype=np.uint8)
+    arr = arr.reshape(n_shots, bytes_per_shot)
+    try:
+        bits = np.unpackbits(arr, axis=1, bitorder='little')
+    except TypeError:
+        bits = np.unpackbits(arr, axis=1)
+        bits = bits.reshape(n_shots, bytes_per_shot, 8)[:, :, ::-1].reshape(n_shots, bytes_per_shot*8)
+    bits = bits[:, :bits_per_shot].astype(bool)
+    return bits.tolist()
 
 def save_b8(shots: List[List[bool]]) -> bytes:
     output = b""
@@ -55,6 +76,153 @@ def b8_to_array(shots: List[List[bool]], logical_num = 1) -> Tuple[np.ndarray, n
     shots = np.array(shots)
     syndrome = shots[:, :-logical_num]
     actual_observables = shots[:, -logical_num:]
+    return syndrome, actual_observables
+
+def combine_shots_and_errors(syndrome: np.ndarray, observables: np.ndarray, errors: np.ndarray = None) -> np.ndarray:
+    """
+    合并 syndrome、observables、errors 为 shape=(shots, bits_per_shot) 的二维 bool 数组。
+    """
+    s = np.atleast_2d(np.asarray(syndrome))
+    o = np.atleast_2d(np.asarray(observables))
+    if s.shape[0] == 1 and s.shape[1] == 0:
+        s = s.reshape(0, s.shape[1])
+    if o.shape[0] == 1 and o.shape[1] == 0:
+        o = o.reshape(0, o.shape[1])
+
+    if errors is not None:
+        e = np.atleast_2d(np.asarray(errors))
+        if not (s.shape[0] == o.shape[0] == e.shape[0]):
+            raise ValueError("Row count mismatch between syndrome, observables and errors")
+        combined = np.hstack((s, o, e))
+    else:
+        if s.shape[0] != o.shape[0]:
+            raise ValueError("Row count mismatch between syndrome and observables")
+        combined = np.hstack((s, o))
+
+    return combined.astype(bool)
+
+def array_save_b8(arr: np.ndarray) -> bytes:
+    """
+    将二维 numpy 布尔/0-1 数组按 b8 格式打包为 bytes。
+    每行视作一个 shot，按 little-endian 位序打包成字节。
+    """
+    a = np.asarray(arr)
+    if a.ndim == 1:
+        a = a.reshape(1, -1)
+    if a.size == 0:
+        return b""
+    # 确保为 uint8 (0/1)
+    a_uint8 = a.astype(np.uint8)
+    try:
+        packed = np.packbits(a_uint8, axis=1, bitorder='little')
+    except TypeError:
+        # 兼容较老 numpy：手动打包
+        shots, bits = a_uint8.shape
+        bytes_per_shot = (bits + 7) // 8
+        out = bytearray(shots * bytes_per_shot)
+        for i in range(shots):
+            v = 0
+            for b in reversed(a_uint8[i]):
+                v = (v << 1) | int(b)
+            out[i*bytes_per_shot:(i+1)*bytes_per_shot] = v.to_bytes(bytes_per_shot, 'little')
+        return bytes(out)
+    return packed.tobytes()
+
+def split_shots(shots: np.ndarray, syndrome_bits: int, observables_bits: int, errors_bits: int = None):
+    """
+    将按位的 shots 二维数组拆分为 (syndrome_data, obs_data, err_data)。
+
+    参数：
+    - shots: shape=(num_shots, bits_per_shot) 或一维表示单个 shot。
+    - syndrome_bits: syndrome 的比特数（每行前段长度）。
+    - observables_bits: observables 的比特数（紧随 syndrome 之后的段长度）。
+    - errors_bits: errors 的比特数（可选）。如果为 None，则将剩余的比特数作为 errors。
+
+    返回： (syndrome, observables, errors) 三个 numpy 布尔数组，shape=(shots, * )。
+    """
+    s = np.asarray(shots)
+    if s.ndim == 1:
+        s = s.reshape(1, -1)
+
+    total = s.shape[1]
+    if errors_bits is None:
+        errors_bits = total - (syndrome_bits + observables_bits)
+
+    if syndrome_bits + observables_bits + errors_bits != total:
+        raise ValueError(f"Bit counts mismatch: provided sums to {syndrome_bits + observables_bits + errors_bits} but shots have {total} bits")
+
+    s_part = s[:, :syndrome_bits].astype(bool)
+    o_part = s[:, syndrome_bits:syndrome_bits + observables_bits].astype(bool)
+    if errors_bits > 0:
+        e_part = s[:, syndrome_bits + observables_bits:].astype(bool)
+    else:
+        e_part = np.empty((s.shape[0], 0), dtype=bool)
+    return s_part, o_part, e_part
+
+def parse_b8_numpy(data: bytes, bits_per_shot: int):
+    bytes_per_shot = (bits_per_shot + 7) // 8
+    if len(data) < bytes_per_shot:
+        return np.empty((0, bits_per_shot), dtype=bool)
+    n_shots = len(data) // bytes_per_shot
+    arr = np.frombuffer(data[:n_shots*bytes_per_shot], dtype=np.uint8)
+    arr = arr.reshape(n_shots, bytes_per_shot)
+    try:
+        bits = np.unpackbits(arr, axis=1, bitorder='little')
+    except TypeError:
+        # older numpy: fallback to default (big-endian) then reverse per-byte
+        bits = np.unpackbits(arr, axis=1)
+        bits = bits.reshape(n_shots, bytes_per_shot, 8)[:, :, ::-1].reshape(n_shots, bytes_per_shot*8)
+    return bits[:, :bits_per_shot].astype(bool)
+
+def read_sample_dat(file_path: str) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """
+    仅通过 dat 文件路径读取并返回 (syndrome, observables, errors) 三个 numpy bool 数组。
+    要求文件名包含后缀 `_s{S}_l{L}_e{E}`。
+    """
+
+    p = pathlib.Path(file_path)
+    m = re.search(r"_s(\d+)_l(\d+)_e(\d+)", p.name)
+    if not m:
+        raise ValueError(f"Cannot determine s/l/e bit counts from filename `{p.name}`; expected `_s{{S}}_l{{L}}_e{{E}}`")
+    s_bits, l_bits, e_bits = map(int, m.groups())
+    bits_per_shot = s_bits + l_bits + e_bits
+
+    with open(p, "rb") as f:
+        data = f.read()
+
+    shots_arr = parse_b8_numpy(data, bits_per_shot)
+
+    s_part, o_part, e_part = split_shots(shots_arr, syndrome_bits=s_bits, observables_bits=l_bits, errors_bits=e_bits)
+    return s_part, o_part, e_part
+
+# 依据 d, r, p, noise_model 等参数生成 syndrome 和 actual_observables
+
+def generate_syndrome_and_observables_number(d: int, r: int, p: float, dem_number:int, log_number:int, noise_model: str, error_type: str, 
+                                       related_path: str = "../data/external/hamld_experiment_data/experiment_1_surface_code_fault_tolerance_threshold", 
+                                       have_stabilizer = True) -> Tuple[np.ndarray, np.ndarray]:
+    """
+    根据给定的 d, r 和噪声模型生成 syndrome 和 actual_observables。
+    """
+
+    # 计算每个 shot 所需的比特数
+    bits_per_shot = int(dem_number + log_number)
+    
+    base_dir = pathlib.Path(related_path) / f"{error_type}/d{d}_r{r}"
+    suffix = f"_p{p}"
+    if not have_stabilizer:
+        suffix += "_no_stabilizer"
+
+    file_path = base_dir / f"circuit_sample_{noise_model}{suffix}.dat"
+    # 读取文件中的字节数据
+    with open(file_path, 'rb') as f:
+        data = f.read()
+
+    # 解析 b8 格式数据
+    shots = parse_b8(data, bits_per_shot)
+
+    # 将解析结果转换为 numpy 数组
+    syndrome, actual_observables = b8_to_array(shots)
+        
     return syndrome, actual_observables
 
 def generate_syndrome_and_observables(d: int, r: int, p: float, noise_model: str, error_type: str, 
@@ -465,6 +633,56 @@ def generate_all_possible_syndromes(d: int, r: int, have_stabilizer: bool = True
     all_syndromes = np.array(list(itertools.product([False, True], repeat=syndrome_length)))
     
     return all_syndromes
+
+def generate_limited_syndromes(d: int, r: int, k: int, include_zero: bool = True, exclude_global_zero: bool = False, have_stabilizer: bool = False):
+    """
+    生成受限汉明权重的 syndrome 子集，并构建为 np.array。
+    与 generate_all_possible_syndromes 对应，但只枚举部分可能情况。
+
+    only support have_stabilizer is false, mean no data qubit info.
+    Args:
+        d (int): 码距
+        r (int): 轮数
+        k (int): 每轮允许翻转的最大比特数（汉明权重上限）
+        include_zero (bool): 单轮是否允许 "不翻转" 情况
+        exclude_global_zero (bool): 是否排除全局都不翻转的情况
+
+    Returns:
+        np.array, shape = (num_cases, total_bits)
+        每行表示一个 syndrome 组合（布尔向量）。
+    """
+    first_round_bits = (d**2 - 1) // 2
+    later_round_bits = d**2 - 1
+    bit_counts_per_round = [first_round_bits] + [later_round_bits] * (r - 1)
+    total_bits = sum(bit_counts_per_round)
+
+    # ---- 1. 枚举单轮可能 syndrome 状态 ----
+    def single_round_syndromes(n: int, k: int, include_zero: bool):
+        states = []
+        start = 0 if include_zero else 1
+        for i in range(start, min(k, n) + 1):
+            for idxs in itertools.combinations(range(n), i):
+                vec = np.zeros(n, dtype=bool)
+                vec[list(idxs)] = True
+                states.append(vec)
+        return states
+
+    round_syndromes = [single_round_syndromes(n, k, include_zero) for n in bit_counts_per_round]
+
+    # ---- 2. 合并多轮 syndrome （笛卡尔积）----
+    all_syndromes = []
+    for prod in itertools.product(*round_syndromes):
+        combo = np.concatenate(prod)
+        all_syndromes.append(combo)
+
+    result = np.array(all_syndromes, dtype=bool)
+
+    # ---- 3. 是否排除全零 syndrome ----
+    if exclude_global_zero:
+        mask = np.any(result, axis=1)
+        result = result[mask]
+
+    return result
 
 def generate_syndromes_generator(d: int, r: int):
     # 生成器的形式，可以通过遍历逐步生成。

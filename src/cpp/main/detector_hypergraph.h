@@ -8,6 +8,14 @@
 #include <set>
 #include <tuple>
 
+#include <random>  // for random selection
+#include <iostream>  // for printing
+#include <queue>
+
+std::unordered_map<std::string, int> get_distance_map(
+    const std::vector<std::vector<std::string>>& all_hyperedges, 
+    const std::unordered_set<std::string>& S_nodes);
+
 class DetectorErrorModelHypergraph {
 public:
     stim::DetectorErrorModel detector_error_model;
@@ -33,11 +41,15 @@ public:
     const std::vector<std::string>& get_str_hyperedges() const;
     std::string canonicalize_edge(const std::vector<std::string>& edge) const;
 
+    std::pair<std::vector<std::string>, std::vector<std::vector<std::string>>> greedy_hypergraph_reduction_controlled(const std::vector<std::string>& selected_nodes, int strategy_mode) const;
+    // std::pair<std::vector<int>, std::vector<std::vector<std::string>>> greedy_hypergraph_reduction_controlled(const std::vector<int>& flip_indices, int strategy_mode) const;
     DetectorErrorModelHypergraph get_new_priority_sub_hypergraph(std::vector<std::string>& selected_nodes, int priority, int topk = -1);
-    
-    DetectorErrorModelHypergraph get_new_priority_sub_hypergraph_parallel(const std::vector<std::string>& selected_nodes, int priority, int topk = -1, int openmp_num_threads = 1);
-    DetectorErrorModelHypergraph remove_nodes(const std::vector<std::string>& remove);
+     DetectorErrorModelHypergraph get_score_priority_sub_hypergraph(std::vector<std::string>& selected_nodes, int priority, int topk);
 
+    DetectorErrorModelHypergraph get_new_priority_sub_hypergraph_parallel(const std::vector<std::string>& selected_nodes, int priority, int topk = -1, int openmp_num_threads = 1);
+    
+    DetectorErrorModelHypergraph remove_nodes(const std::vector<std::string>& remove);
+    DetectorErrorModelHypergraph slice_hyperedges(const std::vector<std::vector<std::string>>& sliced_hyperedges) const;
     std::unordered_map<std::string, double> get_hyperedges_weights_dict(const std::vector<std::vector<std::string>>* hyperedges = nullptr) const;
 
     std::unordered_map<std::string, std::vector<std::string>> get_detector_to_hyperedges_map() const;

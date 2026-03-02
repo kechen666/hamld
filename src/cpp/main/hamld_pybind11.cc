@@ -35,8 +35,8 @@ PYBIND11_MODULE(hamld_pybind11, m) {
 
         .def("parallel_decode_batch", [](HAMLDCpp& self,
                                          const std::vector<std::vector<bool>>& syndromes,
-                                         bool output_prob,
-                                         int num_threads) -> py::object {
+                                         int num_threads,
+                                         bool output_prob) -> py::object {
             try {
                 std::vector<std::unordered_map<std::string, double>> prob_dists;
                 if (output_prob) {
@@ -49,7 +49,7 @@ PYBIND11_MODULE(hamld_pybind11, m) {
             } catch (const std::exception& e) {
                 throw py::value_error(std::string("parallel_decode_batch() failed: ") + e.what());
             }
-        }, py::arg("syndromes"), py::arg("output_prob") = false, py::arg("num_threads") = 4)
+        }, py::arg("syndromes"), py::arg("num_threads") = 4, py::arg("output_prob") = false)
 
         .def("total_contraction_time", &HAMLDCpp::total_contraction_time)
         .def("total_running_time", &HAMLDCpp::total_running_time)
