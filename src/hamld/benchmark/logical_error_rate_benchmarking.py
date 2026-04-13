@@ -86,7 +86,7 @@ class LogicalErrorRateBenchmark:
         - dem: detector error model对象
         """
         self.dem = dem
-        print("Detector error model has been set.")
+        # print("Detector error model has been set.")
 
     def logical_error_rate(self, syndrome: np.ndarray, actual_observables: np.ndarray, is_unique_decode=True) -> float:
         """
@@ -202,7 +202,7 @@ class LogicalErrorRateBenchmark:
         
         return error_rate
 
-    def run(self, is_unique_decode = True):
+    def run(self, is_unique_decode = True, t = None):
         """
         运行基准测试，计算逻辑错误率。
 
@@ -217,14 +217,14 @@ class LogicalErrorRateBenchmark:
             if self.code_name == "surface code":
                 syndrome, actual_observables = generate_syndrome_and_observables(self.d, self.r, self.p, self.noise_model, 
                                                                                 self.error_type, self.data_path, self.have_stabilizer,
-                                                                                self.is_biased, self.biased_measure_param, measurement_param = self.measurement_param)
+                                                                                self.is_biased, self.biased_measure_param, measurement_param = self.measurement_param, t = t)
             elif self.code_name == "color code":
                 syndrome, actual_observables = generate_syndrome_and_observables_number(self.d, self.r, self.p, self.dem_number, self.log_number, self.noise_model, 
-                                                                                self.error_type, self.data_path, self.have_stabilizer,)
+                                                                                self.error_type, self.data_path, self.have_stabilizer, t)
             elif self.code_name == "qldpc code":
                 syndrome, actual_observables = generate_qldpc_syndrome_and_observables(self.nkd, self.r, self.p, self.noise_model,
                                                                                     self.error_type, self.data_path, self.have_stabilizer,
-                                                                                    self.is_biased, self.biased_measure_param, measurement_param = self.measurement_param)
+                                                                                    self.is_biased, self.biased_measure_param, measurement_param = self.measurement_param, t = t)
             else:
                 raise ValueError("Invalid code name. Please choose 'surface code' or 'qldpc code'.")
 

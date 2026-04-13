@@ -56,11 +56,13 @@ def main():
     # nkds = [[72, 12, 6], [90, 8, 10]]
 
     # 固定p为10/10000，这是目前最先进超导硬件中数量级。
-    # probabilities = [10]
-    probabilities = [30]
+    probabilities = [10]
+    # probabilities = [30]
     noise_models = ["si1000"]
     have_stabilizers = [False, True]
-    
+
+    repeat_rounds = 10         # 重复轮次数（可根据需求调整）
+
     for code_task in code_tasks:
         folder = "Z" if "memory_z" in code_task else "X" if "memory_x" in code_task else "other"
         for have_stabilizer in have_stabilizers:

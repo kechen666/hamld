@@ -29,6 +29,7 @@ def main():
 
     # 采样次数，与逻辑错误率相关，至少要大于逻辑错误率的负一次方，这里取10**5
     shots = 10**5
+    repeat_rounds = 10         # 重复轮次数（可根据需求调整）
 
     current_file_directory = os.path.dirname(os.path.abspath(__file__))
 
@@ -41,18 +42,18 @@ def main():
                 for p in probabilities:
                     for r in rounds:
                         for noise_model in noise_models:
-
-                            # 输入为stim文件，输出存储为dat文件。
-                            if have_stabilizer:
-                                input_file_path = os.path.join(current_file_directory, folder, f"d{d}_r{r}", f"circuit_noisy_{noise_model}_p{p}.stim")
-                                output_file_path = os.path.join(current_file_directory, folder, f"d{d}_r{r}", f"circuit_sample_{noise_model}_p{p}.dat")
-                            else:
-                                input_file_path = os.path.join(current_file_directory, folder, f"d{d}_r{r}", f"circuit_noisy_{noise_model}_p{p}_no_stabilizer.stim")
-                                output_file_path = os.path.join(current_file_directory, folder, f"d{d}_r{r}", f"circuit_sample_{noise_model}_p{p}_no_stabilizer.dat")
-                        
-                            generate_sample_values(input_file_path, output_file_path, shots)
+                            for i in range(repeat_rounds):
+                                # 输入为stim文件，输出存储为dat文件。
+                                if have_stabilizer:
+                                    input_file_path = os.path.join(current_file_directory, folder, f"d{d}_r{r}", f"circuit_noisy_{noise_model}_p{p}.stim")
+                                    output_file_path = os.path.join(current_file_directory, folder, f"d{d}_r{r}", f"circuit_sample_{noise_model}_p{p}_t{i}.dat")
+                                else:
+                                    input_file_path = os.path.join(current_file_directory, folder, f"d{d}_r{r}", f"circuit_noisy_{noise_model}_p{p}_no_stabilizer.stim")
+                                    output_file_path = os.path.join(current_file_directory, folder, f"d{d}_r{r}", f"circuit_sample_{noise_model}_p{p}_no_stabilizer_t{i}.dat")
                             
-                            print(f"Circuit sample saved to: {output_file_path}")
+                                generate_sample_values(input_file_path, output_file_path, shots)
+                                
+                                print(f"Circuit sample saved to: {output_file_path}")
 
 if __name__ == "__main__":
     main()

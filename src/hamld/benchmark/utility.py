@@ -199,7 +199,7 @@ def read_sample_dat(file_path: str) -> Tuple[np.ndarray, np.ndarray, np.ndarray]
 
 def generate_syndrome_and_observables_number(d: int, r: int, p: float, dem_number:int, log_number:int, noise_model: str, error_type: str, 
                                        related_path: str = "../data/external/hamld_experiment_data/experiment_1_surface_code_fault_tolerance_threshold", 
-                                       have_stabilizer = True) -> Tuple[np.ndarray, np.ndarray]:
+                                       have_stabilizer = True, t = None) -> Tuple[np.ndarray, np.ndarray]:
     """
     根据给定的 d, r 和噪声模型生成 syndrome 和 actual_observables。
     """
@@ -212,7 +212,11 @@ def generate_syndrome_and_observables_number(d: int, r: int, p: float, dem_numbe
     if not have_stabilizer:
         suffix += "_no_stabilizer"
 
-    file_path = base_dir / f"circuit_sample_{noise_model}{suffix}.dat"
+    if t is None:
+        file_path = base_dir / f"circuit_sample_{noise_model}{suffix}.dat"
+    else:
+        file_path = base_dir / f"circuit_sample_{noise_model}{suffix}_t{t}.dat"
+    
     # 读取文件中的字节数据
     with open(file_path, 'rb') as f:
         data = f.read()
@@ -227,7 +231,7 @@ def generate_syndrome_and_observables_number(d: int, r: int, p: float, dem_numbe
 
 def generate_syndrome_and_observables(d: int, r: int, p: float, noise_model: str, error_type: str, 
                                        related_path: str = "../data/external/hamld_experiment_data/experiment_1_surface_code_fault_tolerance_threshold", 
-                                       have_stabilizer = True, is_bias = False, bias_param = None, measurement_param = None) -> Tuple[np.ndarray, np.ndarray]:
+                                       have_stabilizer = True, is_bias = False, bias_param = None, measurement_param = None, t = None) -> Tuple[np.ndarray, np.ndarray]:
     """
     根据给定的 d, r 和噪声模型生成 syndrome 和 actual_observables。
     
@@ -259,25 +263,10 @@ def generate_syndrome_and_observables(d: int, r: int, p: float, noise_model: str
         suffix += "_no_stabilizer"
     if is_bias and bias_param is not None:
         suffix += f"_bias{bias_param}"
-
-    file_path = base_dir / f"circuit_sample_{noise_model}{suffix}.dat"
-    # decomposed_file_path = base_dir / f"decomposed_detector_error_model_{noise_model}{suffix}.dem"
-
-    # # 构建数据文件路径
-    # if have_stabilizer:
-    #     # 计算每个 shot 所需的比特数
-    #     bits_per_shot = int(d**2 - 1 + (r - 1) * (d**2 - 1) + 1)
-    #     if is_bias:
-    #         file_path = pathlib.Path(related_path + "/" + f'{error_type}/d{d}_r{r}/circuit_sample_{noise_model}_p{p}_bias{bias_param}.dat')
-    #     else:
-    #         file_path = pathlib.Path(related_path + "/" + f'{error_type}/d{d}_r{r}/circuit_sample_{noise_model}_p{p}.dat')
-    # else:
-    #     bits_per_shot = int(d**2 - 1 + (r - 1) * (d**2 - 1) + 1 - (d**2 - 1)/2)
-    #     if is_bias:
-    #         file_path = pathlib.Path(related_path + "/" + f'{error_type}/d{d}_r{r}/circuit_sample_{noise_model}_p{p}_no_stabilizer_bias{bias_param}.dat')
-    #     else:
-    #         file_path = pathlib.Path(related_path + "/" + f'{error_type}/d{d}_r{r}/circuit_sample_{noise_model}_p{p}_no_stabilizer.dat')
-    
+    if t is None:
+        file_path = base_dir / f"circuit_sample_{noise_model}{suffix}.dat"
+    else:
+        file_path = base_dir / f"circuit_sample_{noise_model}{suffix}_t{t}.dat"
     
     # 读取文件中的字节数据
     with open(file_path, 'rb') as f:
@@ -343,7 +332,7 @@ def generate_bias_measure_syndrome_and_observables(d: int, r: int, p: float, noi
 
 def generate_qldpc_syndrome_and_observables(nkd: List[int], r: int, p: float = None, noise_model: str = None, error_type: str = "Z", 
                                        related_path: str = "../data/external/hamld_experiment_data/paper_experiment_bb_codes", 
-                                       have_stabilizer = False, is_bias = False, bias_param = None, measurement_param = None, file_path = None) -> Tuple[np.ndarray, np.ndarray]:
+                                       have_stabilizer = False, is_bias = False, bias_param = None, measurement_param = None, file_path = None, t = None) -> Tuple[np.ndarray, np.ndarray]:
     """
     根据给定的 nkd, r 和噪声模型生成 syndrome 和 actual_observables。
     
@@ -378,22 +367,10 @@ def generate_qldpc_syndrome_and_observables(nkd: List[int], r: int, p: float = N
         if is_bias and bias_param is not None:
             suffix += f"_bias{bias_param}"
 
-        file_path = base_dir / f"circuit_sample_{noise_model}{suffix}.dat"
-
-    # # 构建数据文件路径
-    # if have_stabilizer:
-    #     # 在BB中，检测器数量就是n的数量。
-    #     bits_per_shot = int(nkd[0] * r + nkd[1])
-    #     if is_bias:
-    #         file_path = pathlib.Path(related_path + "/" + f'{error_type}/nkd_{nkd[0]}_{nkd[1]}_{nkd[2]}_r{r}/circuit_sample_{noise_model}_p{p}_bias{bias_param}.dat')
-    #     else:
-    #         file_path = pathlib.Path(related_path + "/" + f'{error_type}/nkd_{nkd[0]}_{nkd[1]}_{nkd[2]}_r{r}/circuit_sample_{noise_model}_p{p}.dat')
-    # else:
-    #     bits_per_shot = int(nkd[0] * r + nkd[1] - nkd[0]/2)
-    #     if is_bias:
-    #         file_path = pathlib.Path(related_path + "/" + f'{error_type}/nkd_{nkd[0]}_{nkd[1]}_{nkd[2]}_r{r}/circuit_sample_{noise_model}_p{p}_no_stabilizer_bias{bias_param}.dat')
-    #     else:
-    #         file_path = pathlib.Path(related_path + "/" + f'{error_type}/nkd_{nkd[0]}_{nkd[1]}_{nkd[2]}_r{r}/circuit_sample_{noise_model}_p{p}_no_stabilizer.dat')
+        if t is None:
+            file_path = base_dir / f"circuit_sample_{noise_model}{suffix}.dat"
+        else:
+            file_path = base_dir / f"circuit_sample_{noise_model}{suffix}_t{t}.dat"
 
     # 读取文件中的字节数据
     with open(file_path, 'rb') as f:

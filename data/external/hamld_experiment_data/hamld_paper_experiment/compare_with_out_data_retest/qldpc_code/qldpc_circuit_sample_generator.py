@@ -15,8 +15,8 @@ def generate_sample_values(input_file_path, output_file_path, shots):
 
 def main():
     code_tasks = ["bivariate_bicycle_code:rotated_memory_x", "bivariate_bicycle_code:rotated_memory_z"]
-    # nkds = [[72, 12, 6], [90, 8, 10], [108, 8, 10], [144, 12, 12]]
-    nkds = [[72, 12, 6], [90, 8, 10]]
+    nkds = [[72, 12, 6], [90, 8, 10], [108, 8, 10], [144, 12, 12]]
+    # nkds = [[72, 12, 6], [90, 8, 10]]
     # nkds = [[72, 12, 6], [90, 8, 10], [108, 8, 10], [144, 12, 12], [288, 12, 18], [360, 12, 24]]
     # 固定p为10/10000，这是目前最先进超导硬件中数量级。
     probabilities = [10]
@@ -30,7 +30,8 @@ def main():
     shots = 10**5
     
     # 如若have_stabilizers为True，存在数据比特，逻辑错误率更低，需要更加多的采样次数。
-    # shots = 10**6
+    repeat_rounds = 10         # 重复轮次数（可根据需求调整）
+
 
     for code_task in code_tasks:
         folder = "Z" if "memory_z" in code_task else "X" if "memory_x" in code_task else "other"
@@ -42,17 +43,18 @@ def main():
                     for r in [1, d]:
                     # for r in [d]:
                         for noise_model in noise_models:
-                            current_file_directory = os.path.dirname(os.path.abspath(__file__))
-                            if have_stabilizer:
-                                input_file_path = os.path.join(current_file_directory, folder, f"nkd_{nkd[0]}_{nkd[1]}_{nkd[2]}_r{r}", f"circuit_noisy_{noise_model}_p{p}.stim")
-                                output_file_path = os.path.join(current_file_directory, folder,  f"nkd_{nkd[0]}_{nkd[1]}_{nkd[2]}_r{r}", f"circuit_sample_{noise_model}_p{p}.dat")
-                            else:
-                                input_file_path = os.path.join(current_file_directory, folder, f"nkd_{nkd[0]}_{nkd[1]}_{nkd[2]}_r{r}", f"circuit_noisy_{noise_model}_p{p}_no_stabilizer.stim")
-                                output_file_path = os.path.join(current_file_directory, folder,  f"nkd_{nkd[0]}_{nkd[1]}_{nkd[2]}_r{r}", f"circuit_sample_{noise_model}_p{p}_no_stabilizer.dat")
-                        
-                            generate_sample_values(input_file_path, output_file_path, shots = shots)
+                            for i in range(repeat_rounds):
+                                current_file_directory = os.path.dirname(os.path.abspath(__file__))
+                                if have_stabilizer:
+                                    input_file_path = os.path.join(current_file_directory, folder, f"nkd_{nkd[0]}_{nkd[1]}_{nkd[2]}_r{r}", f"circuit_noisy_{noise_model}_p{p}.stim")
+                                    output_file_path = os.path.join(current_file_directory, folder,  f"nkd_{nkd[0]}_{nkd[1]}_{nkd[2]}_r{r}", f"circuit_sample_{noise_model}_p{p}_t{i}.dat")
+                                else:
+                                    input_file_path = os.path.join(current_file_directory, folder, f"nkd_{nkd[0]}_{nkd[1]}_{nkd[2]}_r{r}", f"circuit_noisy_{noise_model}_p{p}_no_stabilizer.stim")
+                                    output_file_path = os.path.join(current_file_directory, folder,  f"nkd_{nkd[0]}_{nkd[1]}_{nkd[2]}_r{r}", f"circuit_sample_{noise_model}_p{p}_no_stabilizer_t{i}.dat")
                             
-                            print(f"Circuit sample saved to: {output_file_path}")
+                                generate_sample_values(input_file_path, output_file_path, shots = shots)
+                                
+                                print(f"Circuit sample saved to: {output_file_path}")
 
 if __name__ == "__main__":
     main()
